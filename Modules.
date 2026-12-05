@@ -1,0 +1,28 @@
+-- Modules/Config.lua
+return {
+    Combat = {
+        Aimbot = false,
+        TargetPart = "Head", -- "Head" или "HumanoidRootPart"
+        FOV = 150,
+        Smoothness = 0.25,
+        HitChance = 100, -- Шанс попадания 1-100%
+        MagicBullets = false, -- Пули наводятся сами
+        AutoShoot = false -- Стреляет за тебя
+    },
+    Visuals = {
+        ESP = false,
+        Clans = false, -- Кламси / Ники пользователей
+        Loot = false
+    },
+    Movement = {
+        Speed = false,
+        SpeedValue = 50,
+        Fly = false,
+        Noclip = false
+    },
+    Theme = {
+        Bg = Color3.fromRGB(10, 10, 10),
+        Accent = Color3.fromRGB(200, 0, 0),
+        Text = Color3.fromRGB(240, 240, 240)
+    }
+}
