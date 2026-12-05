@@ -1,0 +1,137 @@
+-- Modules/Visuals.lua
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local Camera = Workspace.CurrentCamera
+local LP = Players.LocalPlayer
+
+return function(Config, UI)
+    local Tab = UI.AddTab("Visuals")
+    
+    UI.AddSection(Tab, "PLAYER ESP")
+    UI.AddToggle(Tab, "Enable ESP", Config.Visuals, "ESP")
+    UI.AddToggle(Tab, "Show Clans/Names", Config.Visuals, "Clans")
+    
+    UI.AddSection(Tab, "WORLD ESP")
+    UI.AddToggle(Tab, "Loot ESP", Config.Visuals, "Loot")
+
+    local Drawing = Drawing
+    if not Drawing then return end -- Защита, если Drawing нет
+
+    local ESP_Objects = {
+        Boxes = {},
+        Tracers = {},
+        HealthBars = {},
+        Names = {}
+    }
+
+    local function CleanupESP()
+        for _, v in pairs(ESP_Objects.Boxes) do pcall(function() v:Remove() end) end
+        for _, v in pairs(ESP_Objects.Tracers) do pcall(function() v:Remove() end) end
+        for _, v in pairs(ESP_Objects.HealthBars) do pcall(function() v:Remove() end) end
+        for _, v in pairs(ESP_Objects.Names) do pcall(function() v:Remove() end) end
+        ESP_Objects.Boxes = {}
+        ESP_Objects.Tracers = {}
+        ESP_Objects.HealthBars = {}
+        ESP_Objects.Names = {}
+    end
+
+    -- Функция для создания 3D бокса
+    local function CreateBox()
+        local box = {
+            Top = Drawing.new("Line"),
+            Bottom = Drawing.new("Line"),
+            Left = Drawing.new("Line"),
+            Right = Drawing.new("Line")
+        }
+        for _, line in pairs(box) do
+            line.Thickness = 1
+            line.Color = Config.Theme.Accent
+            line.Transparency = 1
+            line.Visible = false
+        end
+        return box
+    end
+
+    RunService.RenderStepped:Connect(function()
+        if not Config.Visuals.ESP and not Config.Visuals.Loot then
+            if #ESP_Objects.Boxes > 0 then CleanupESP() end
+            return
+        end
+
+        if Config.Visuals.ESP then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LP and p.Character then
+                    local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                    local head = p.Character:FindFirstChild("Head")
+                    local humanoid = p.Character:FindFirstChild("Humanoid")
+
+                    if hrp and head and humanoid and humanoid.Health > 0 then
+                        local headPos, headOnScreen = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
+                        local hrpPos, hrpOnScreen = Camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0))
+
+                        if headOnScreen and hrpOnScreen then
+                            local height = math.abs(headPos.Y - hrpPos.Y)
+                            local width = height / 2
+
+                            -- Создаем объекты, если их нет
+                            if not ESP_Objects.Boxes[p.Name] then
+                                ESP_Objects.Boxes[p.Name] = CreateBox()
+                                ESP_Objects.Tracers[p.Name] = Drawing.new("Line")
+                                ESP_Objects.Tracers[p.Name].Thickness = 1
+                                ESP_Objects.Tracers[p.Name].Color = Config.Theme.Accent
+                                
+                                ESP_Objects.HealthBars[p.Name] = Drawing.new("Line")
+                                ESP_Objects.HealthBars[p.Name].Thickness = 2
+                                
+                                ESP_Objects.Names[p.Name] = Drawing.new("Text")
+                                ESP_Objects.Names[p.Name].Size = 14
+                                ESP_Objects.Names[p.Name].Center = true
+                                ESP_Objects.Names[p.Name].Outline = true
+                                ESP_Objects.Names[p.Name].Color = Color3.new(1,1,1)
+                            end
+
+                            local box = ESP_Objects.Boxes[p.Name]
+                            local tl = Vector2.new(headPos.X - width/2, headPos.Y)
+                            local tr = Vector2.new(headPos.X + width/2, headPos.Y)
+                            local bl = Vector2.new(headPos.X - width/2, hrpPos.Y)
+                            local br = Vector2.new(headPos.X + width/2, hrpPos.Y)
+
+                            -- Рисуем 3D Бокс
+                            box.Top.From = tl; box.Top.To = tr; box.Top.Visible = true
+                            box.Bottom.From = bl; box.Bottom.To = br; box.Bottom.Visible = true
+                            box.Left.From = tl; box.Left.To = bl; box.Left.Visible = true
+                            box.Right.From = tr; box.Right.To = br; box.Right.Visible = true
+
+                            -- Полоска здоровья
+                            local hb = ESP_Objects.HealthBars[p.Name]
+                            local healthPerc = humanoid.Health / humanoid.MaxHealth
+                            hb.From = Vector2.new(tl.X - 5, bl.Y)
+                            hb.To = Vector2.new(tl.X - 5, bl.Y - (height * healthPerc))
+                            hb.Color = healthPerc > 0.5 and Color3.new(0,1,0) or Color3.new(1,0,0)
+                            hb.Visible = true
+
+                            -- Имя / Клан
+                            if Config.Visuals.Clans then
+                                local nameObj = ESP_Objects.Names[p.Name]
+                                local dist = math.floor((LP.Character.HumanoidRootPart.Position - hrp.Position).Magnitude)
+                                nameObj.Text = p.Name .. " [" .. dist .. "m]"
+                                nameObj.Position = Vector2.new((tl.X + tr.X)/2, tl.Y - 20)
+                                nameObj.Visible = true
+                            else
+                                ESP_Objects.Names[p.Name].Visible = false
+                            end
+                        else
+                            -- Скрываем, если вне экрана
+                            if ESP_Objects.Boxes[p.Name] then
+                                for _, line in pairs(ESP_Objects.Boxes[p.Name]) do line.Visible = false end
+                                ESP_Objects.HealthBars[p.Name].Visible = false
+                                ESP_Objects.Names[p.Name].Visible = false
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
