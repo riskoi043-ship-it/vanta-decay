@@ -33,6 +33,12 @@ local Config = {
         Noclip = false,
         Phase = false
     },
+    World = {
+        WinterVibe = false,
+        Fog = false,
+        FogDistance = 1000,
+        TimeOfDay = 14
+    },
     Colors = {
         Bg = Color3.fromRGB(10, 10, 12),
         Panel = Color3.fromRGB(16, 16, 20),
